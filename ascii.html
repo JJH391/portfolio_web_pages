@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JJH / ASCII — 정지훈</title>
+<meta name="description" content="다르게 생각해서 만드는 개발자, 정지훈. ASCII 버전.">
+<meta name="theme-color" content="#060606">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500&family=Noto+Serif+KR:wght@300;400;600&family=Noto+Sans+KR:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lenis@1.1.13/dist/lenis.min.js" defer></script>
+
+<style>
+/* =========================================================
+   0. TOKENS — 흑백 위주, 포인트 색은 아주 조금
+   ========================================================= */
+:root {
+  --bg: #060606;
+  --ink: #e8e3d5;
+  --mid: #9a958a;
+  --dim: #5a564e;
+  --line: #24231f;
+  --accent: #c6f432;
+
+  --serif: "Noto Serif KR", "AppleMyungjo", serif;
+  --sans: "Noto Sans KR", "Apple SD Gothic Neo", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+
+  --bar-h: 56px;
+  --gutter: 28px;
+  --ease: cubic-bezier(.16, 1, .3, 1);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: var(--bar-h); overflow-x: hidden; }
+html.lenis, html.lenis body { height: auto; }
+.lenis.lenis-smooth { scroll-behavior: auto !important; }
+.lenis.lenis-stopped { overflow: hidden; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: var(--sans); font-weight: 300; font-size: 16px; line-height: 1.8;
+  word-break: keep-all; overflow-wrap: break-word;
+  -webkit-font-smoothing: antialiased; overflow-x: hidden;
+}
+@supports (overflow: clip) { html, body { overflow-x: clip; } }
+a { color: inherit; text-decoration: none; }
+h1, h2, h3, p, ol, ul, dl, dd, pre, figure { margin: 0; }
+ol, ul { padding: 0; list-style: none; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
+::selection { background: var(--ink); color: var(--bg); }
+:focus-visible { outline: 1px dashed var(--accent); outline-offset: 4px; }
+.wrap { width: min(1120px, 100% - var(--gutter) * 2); margin-inline: auto; }
+.mono { font-family: var(--mono); }
+/* 배경 ASCII 위에서도 글이 읽히도록 어두운 번짐 */
+main p, main dd, main dt, main h1, main h2, main h3, main li, .epilogue p, .contacts { text-shadow: 0 0 6px var(--bg), 0 0 14px var(--bg), 0 0 2px var(--bg); }
+
+/* =========================================================
+   1. ASCII FIELD (fixed canvas behind everything)
+   ========================================================= */
+#field { position: fixed; inset: 0; z-index: -1; display: block; pointer-events: none; }
+.vignette {
+  position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(130% 90% at 50% 40%, transparent 55%, rgba(0,0,0,.7) 100%);
+}
+
+/* =========================================================
+   2. TOP BAR
+   ========================================================= */
+.bar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 50; height: var(--bar-h);
+  font-family: var(--mono); font-size: 12px; color: var(--mid);
+  background: linear-gradient(var(--bg) 30%, rgba(6,6,6,0));
+}
+.bar-in { height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.brand { color: var(--ink); letter-spacing: .08em; white-space: nowrap; }
+.brand b { color: var(--accent); font-weight: 400; }
+.meter { display: flex; align-items: center; gap: 14px; white-space: nowrap; }
+.meter .depth { color: var(--dim); }
+.meter .depth b { color: var(--ink); font-weight: 400; }
+.meter .pbar { letter-spacing: -.02em; color: var(--dim); }
+.meter .pbar i { font-style: normal; color: var(--ink); }
+.menu { display: flex; gap: 4px; }
+.menu a { padding: 6px 8px; color: var(--dim); transition: color .3s ease; white-space: nowrap; }
+.menu a:hover, .menu a.active { color: var(--ink); }
+.menu a.active::before { content: "> "; color: var(--accent); }
+.menu-btn { display: none; color: var(--ink); padding: 6px 0; }
+
+/* =========================================================
+   3. COMMON
+   ========================================================= */
+.chapter { position: relative; padding: 18vh 0; }
+.ch-grid { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 48px; align-items: start; }
+.ch-meta { position: sticky; top: calc(var(--bar-h) + 40px); font-family: var(--mono); font-size: 12px; color: var(--dim); line-height: 1.9; }
+.ch-meta .sec { color: var(--ink); font-size: 13px; }
+.ch-meta .sec b { color: var(--accent); font-weight: 400; }
+.ch-title {
+  font-family: var(--serif); font-weight: 300;
+  font-size: clamp(2.2rem, 5vw, 3.8rem); line-height: 1.2; letter-spacing: -0.02em;
+  margin-bottom: 56px;
+}
+.rule { font-family: var(--mono); font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; user-select: none; }
+
+/* reveal */
+.js .rv { opacity: 0; transform: translateY(24px); transition: opacity 1.2s ease, transform 1.4s var(--ease); transition-delay: var(--d, 0s); }
+.js .rv.in { opacity: 1; transform: none; }
+.js [data-decode] { opacity: 0; }
+.js [data-decode].go { opacity: 1; }
+
+/* ascii art: 한 줄씩 스캔되며 나타남 */
+.art { font-family: var(--mono); font-size: 13px; line-height: 1.25; color: var(--mid); white-space: pre; }
+.art .ln { display: block; }
+.js .art .ln { opacity: 0; transition: opacity .2s steps(2); transition-delay: calc(var(--i) * 60ms); }
+.js .in .art .ln, .js .art.in .ln { opacity: 1; }
+
+/* =========================================================
+   4. PROLOGUE (HERO)
+   ========================================================= */
+.prologue { position: relative; min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; justify-content: center; padding: calc(var(--bar-h) + 40px) 0 80px; }
+.prologue .mark { font-family: var(--mono); font-size: 12px; color: var(--dim); }
+.prologue .mark b { color: var(--accent); font-weight: 400; }
+.prologue h1 {
+  margin-top: 28px;
+  font-family: var(--serif); font-weight: 300;
+  font-size: clamp(2.6rem, 6.4vw, 5.6rem); line-height: 1.16; letter-spacing: -0.03em;
+}
+.prologue h1 .name { font-weight: 600; }
+.prologue h1 .dot { color: var(--accent); }
+.prologue .who { margin-top: 36px; font-family: var(--mono); font-size: 13px; color: var(--mid); line-height: 2; }
+.prologue .who span { color: var(--dim); }
+.descend {
+  position: absolute; left: 0; right: 0; bottom: 32px;
+  font-family: var(--mono); font-size: 12px; color: var(--dim);
+}
+.descend .wrap { display: flex; justify-content: space-between; }
+.descend b { color: var(--ink); font-weight: 400; }
+
+/* =========================================================
+   5. 믿음 — 스크롤 초점 (koan)
+   ========================================================= */
+.koans { padding: 10vh 0 20vh; }
+.koans-head { font-family: var(--mono); font-size: 12px; color: var(--dim); }
+.koans-head b { color: var(--accent); font-weight: 400; }
+.koan { min-height: 78vh; display: flex; flex-direction: column; justify-content: center; will-change: opacity, transform; }
+.koan .num { font-family: var(--mono); font-size: 13px; color: var(--dim); margin-bottom: 26px; }
+.koan p {
+  font-family: var(--serif); font-weight: 300;
+  font-size: clamp(1.8rem, 4.6vw, 3.8rem); line-height: 1.38; letter-spacing: -0.02em;
+}
+.koan em { font-style: normal; font-weight: 600; }
+.koan.alt { align-items: flex-end; text-align: right; }
+
+/* =========================================================
+   6. 기록 (AWARDS) — log lines
+   ========================================================= */
+.logs { border-top: 1px solid var(--line); }
+.log {
+  position: relative;
+  display: grid; grid-template-columns: 84px minmax(0, auto) minmax(24px, 1fr) auto; align-items: baseline; gap: 16px;
+  padding: 22px 10px; border-bottom: 1px solid var(--line);
+  transition: background-color .25s steps(2), color .25s steps(2);
+}
+.log .id { font-family: var(--mono); font-size: 12px; color: var(--dim); }
+.log .nm { font-size: clamp(1rem, 1.7vw, 1.2rem); font-weight: 400; }
+.log .lead { border-bottom: 1px dotted var(--dim); transform: translateY(-5px); }
+.log .rs { font-family: var(--serif); font-weight: 600; font-size: clamp(1rem, 1.7vw, 1.2rem); white-space: nowrap; }
+.log:hover { background: var(--ink); color: var(--bg); }
+.log:hover .id { color: var(--bg); }
+.log:hover .lead { border-color: var(--bg); }
+.log.first .rs::before { content: "* "; color: var(--accent); }
+
+/* =========================================================
+   7. 작업 (PROJECTS)
+   ========================================================= */
+.works { display: grid; gap: 14vh; }
+.work { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; align-items: center; }
+.work:nth-child(even) .frame { order: 2; }
+.frame {
+  position: relative; padding: 36px 28px; border: 1px solid var(--line);
+  background: rgba(6,6,6,.7); overflow: hidden;
+}
+.frame::before, .frame::after, .frame .c3, .frame .c4 { position: absolute; font-family: var(--mono); font-size: 12px; color: var(--mid); line-height: 1; }
+.frame::before { content: "+"; left: -4px; top: -6px; }
+.frame::after { content: "+"; right: -4px; top: -6px; }
+.frame .c3 { left: -4px; bottom: -6px; }
+.frame .c4 { right: -4px; bottom: -6px; }
+.frame .fname { position: absolute; left: 14px; top: 8px; font-family: var(--mono); font-size: 11px; color: var(--dim); }
+.frame .shot { position: absolute; right: 14px; bottom: 8px; font-size: 11px; color: var(--dim); }
+.frame .art { display: block; width: max-content; max-width: 100%; margin-inline: auto; font-size: clamp(10px, 1.15vw, 14px); transition: color .4s ease; }
+.work:hover .art { color: var(--ink); }
+.w-body .w-num { font-family: var(--mono); font-size: 12px; color: var(--dim); }
+.w-body h3 { margin-top: 10px; font-family: var(--serif); font-weight: 400; font-size: clamp(1.5rem, 2.8vw, 2.2rem); line-height: 1.3; letter-spacing: -0.02em; }
+.w-body h3 .wip { font-family: var(--mono); font-size: 12px; font-weight: 400; color: var(--accent); letter-spacing: 0; vertical-align: middle; margin-left: 6px; }
+.w-body dl { margin-top: 22px; display: grid; gap: 14px; }
+.w-body dl div { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 14px; }
+.w-body dt { font-family: var(--mono); font-size: 12px; color: var(--dim); padding-top: 4px; }
+.w-body dd { color: var(--ink); }
+.w-body .tbd { margin-top: 22px; font-family: var(--mono); font-size: 12px; color: var(--dim); }
+
+/* =========================================================
+   8. 자격 (CERTS)
+   ========================================================= */
+.checks { font-family: var(--mono); font-size: clamp(.95rem, 1.6vw, 1.1rem); }
+.checks li { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 10px; padding: 18px 0; border-bottom: 1px solid var(--line); }
+.checks .bx { color: var(--ink); }
+.checks .goal .bx { color: var(--dim); }
+.checks .goal .bx i { font-style: normal; color: var(--accent); animation: blink 1.4s steps(1) infinite; }
+.checks .t { font-family: var(--sans); font-weight: 400; }
+.checks .s { display: block; font-size: 13px; color: var(--mid); font-family: var(--sans); font-weight: 300; }
+@keyframes blink { 50% { opacity: 0; } }
+
+/* =========================================================
+   9. 앞으로 (FUTURE)
+   ========================================================= */
+.future-line { font-family: var(--serif); font-weight: 300; font-size: clamp(1.7rem, 4vw, 3.2rem); line-height: 1.45; letter-spacing: -0.02em; }
+.future-line em { font-style: normal; font-weight: 600; }
+.path { margin-top: 56px; font-family: var(--mono); font-size: clamp(11px, 1.3vw, 14px); color: var(--mid); display: flex; align-items: center; gap: 12px; white-space: nowrap; }
+.path .rail { flex: 1; height: 1px; background: repeating-linear-gradient(90deg, var(--dim) 0 6px, transparent 6px 10px); position: relative; }
+.path .rail i { position: absolute; left: 0; top: -1px; height: 3px; background: var(--ink); width: 0; }
+.path .node { color: var(--accent); }
+
+/* =========================================================
+   10. 나 (ABOUT ME)
+   ========================================================= */
+.likes { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 0; border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
+.like { padding: 28px 22px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); min-height: 190px; display: flex; flex-direction: column; justify-content: space-between; gap: 18px; transition: background-color .3s steps(2); }
+.like .art { font-size: 13px; color: var(--mid); }
+.like p { font-weight: 400; line-height: 1.5; }
+.like:hover { background: rgba(232,227,213,.06); }
+.like:hover .art { color: var(--accent); }
+
+/* =========================================================
+   11. 끝 (EPILOGUE / CONTACT)
+   ========================================================= */
+.epilogue { padding: 22vh 0 40px; }
+.figlet { font-family: var(--mono); font-size: clamp(9px, 2.1vw, 26px); line-height: 1.05; color: var(--ink); white-space: pre; }
+.epi-line { margin-top: 44px; font-family: var(--serif); font-weight: 300; font-size: clamp(1.3rem, 2.6vw, 2rem); }
+.contacts { margin-top: 72px; border-top: 1px solid var(--line); font-family: var(--mono); }
+.contacts a {
+  display: grid; grid-template-columns: 140px minmax(0, 1fr) auto; gap: 16px; align-items: baseline;
+  padding: 20px 10px; border-bottom: 1px solid var(--line);
+  transition: background-color .25s steps(2), color .25s steps(2);
+}
+.contacts .k { font-size: 12px; color: var(--dim); }
+.contacts .v { font-size: clamp(.95rem, 2vw, 1.25rem); overflow-wrap: anywhere; }
+.contacts .go { font-size: 12px; color: var(--dim); }
+.contacts a:hover { background: var(--ink); color: var(--bg); }
+.contacts a:hover .k, .contacts a:hover .go { color: var(--bg); }
+.eof { margin-top: 80px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-family: var(--mono); font-size: 12px; color: var(--dim); }
+.eof a:hover { color: var(--ink); }
+
+/* =========================================================
+   12. CURSOR — [ + ] 텍스트 커서 + 좌표
+   ========================================================= */
+.has-cur, .has-cur * { cursor: none !important; }
+.cur {
+  position: fixed; left: 0; top: 0; z-index: 100; pointer-events: none;
+  font-family: var(--mono); font-size: 14px; line-height: 1; color: var(--ink);
+  display: flex; align-items: center; opacity: 0; transition: opacity .3s ease;
+  mix-blend-mode: difference;
+}
+.cur.on { opacity: 1; }
+.cur .cl, .cur .cr { transition: margin .35s var(--ease); }
+.cur .cm { color: var(--accent); padding: 0 1px; }
+.cur.link .cl { margin-right: 6px; }
+.cur.link .cr { margin-left: 6px; }
+.cur.link .cm { color: var(--ink); font-size: 12px; }
+.cur-xy { position: fixed; left: 0; top: 0; z-index: 100; pointer-events: none; font-family: var(--mono); font-size: 10px; color: var(--dim); opacity: 0; transition: opacity .3s ease; white-space: nowrap; }
+.cur-xy.on { opacity: 1; }
+
+/* =========================================================
+   13. RESPONSIVE
+   ========================================================= */
+@media (max-width: 1100px) { .meter .pbar { display: none; } }
+@media (max-width: 860px) {
+  :root { --gutter: 18px; }
+  .menu {
+    position: fixed; inset: 0; z-index: -1;
+    flex-direction: column; justify-content: center; gap: 0;
+    padding: var(--bar-h) var(--gutter);
+    background: var(--bg);
+    opacity: 0; visibility: hidden; transition: opacity .35s ease, visibility 0s linear .35s;
+  }
+  .menu.open { opacity: 1; visibility: visible; transition: opacity .35s ease; }
+  .menu a { font-family: var(--serif); font-size: 1.9rem; color: var(--ink); padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .menu a .en { font-family: var(--mono); font-size: 11px; color: var(--dim); margin-left: 10px; }
+  .menu-btn { display: inline-block; }
+  .meter .depth { display: none; }
+  .ch-grid { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .ch-meta { position: static; display: flex; gap: 14px; flex-wrap: wrap; }
+  .chapter { padding: 12vh 0; }
+  .ch-title { margin-bottom: 36px; }
+  .prologue { justify-content: flex-start; padding-top: calc(var(--bar-h) + 7vh); }
+  .koan.alt { align-items: flex-start; text-align: left; }
+  .koan { min-height: 62vh; }
+  .log { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 18px 6px; }
+  .log .lead { display: none; }
+  .log .rs { white-space: normal; }
+  .work { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+  .work:nth-child(even) .frame { order: 0; }
+  .frame { padding: 34px 12px 30px; }
+  .frame .art { font-size: clamp(8.5px, 2.6vw, 12px); }
+  .contacts a { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
+  .contacts .k { grid-column: 1 / -1; }
+  .likes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .like { min-height: 160px; padding: 22px 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; transition-delay: 0s !important; }
+  .js .rv, .js [data-decode], .js .art .ln { opacity: 1; transform: none; }
+}
+</style>
+</head>
+<body>
+<script>document.documentElement.classList.add('js');</script>
+
+<canvas id="field" aria-hidden="true"></canvas>
+<div class="vignette" aria-hidden="true"></div>
+
+<!-- ======================= TOP BAR ======================= -->
+<header class="bar" id="bar">
+  <div class="wrap bar-in">
+    <a href="#top" class="brand">JJH<b>/</b>ASCII</a>
+    <div class="meter" aria-hidden="true">
+      <span class="pbar" id="pbar">[░░░░░░░░░░░░░░░░░░░░]</span>
+      <span class="depth">DEPTH <b id="depth">-0000</b>m</span>
+    </div>
+    <nav aria-label="주요 메뉴">
+      <button class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="menu">[ 메뉴 ]</button>
+      <div class="menu" id="menu">
+        <a href="#top" data-nav="top">서문<span class="en">00</span></a>
+        <a href="#believe" data-nav="believe">믿음<span class="en">01</span></a>
+        <a href="#awards" data-nav="awards">기록<span class="en">02</span></a>
+        <a href="#projects" data-nav="projects">작업<span class="en">03</span></a>
+        <a href="#certs" data-nav="certs">자격<span class="en">04</span></a>
+        <a href="#future" data-nav="future">앞으로<span class="en">05</span></a>
+        <a href="#about" data-nav="about">나<span class="en">06</span></a>
+        <a href="#contact" data-nav="contact">끝<span class="en">07</span></a>
+      </div>
+    </nav>
+  </div>
+</header>
+
+<main>
+<!-- ======================= 서문 ======================= -->
+<section class="prologue" id="top" aria-labelledby="t-name">
+  <div class="wrap">
+    <p class="mark rv">§ 00 <b>—</b> 서문</p>
+    <h1 id="t-name" data-decode>다르게 생각해서<br>만드는 개발자,<br><span class="name">정지훈</span><span class="dot">.</span></h1>
+    <p class="who rv" style="--d:.6s"><span>—</span> 서울디지텍고등학교 2학년<br><span>—</span> 풀스택 개발자 지망</p>
+  </div>
+  <div class="descend" aria-hidden="true">
+    <div class="wrap"><span>아래로 <b id="spin">|</b></span><span>SURFACE · 00m</span></div>
+  </div>
+</section>
+
+<!-- ======================= 믿음 ======================= -->
+<section class="koans" id="believe" aria-labelledby="believe-h">
+  <div class="wrap">
+    <p class="koans-head" id="believe-h">§ 01 <b>—</b> 내가 믿는 것</p>
+    <div class="koan" data-focus>
+      <span class="num">I.</span>
+      <p data-decode>익숙한 <em>불편은,</em><br>새로 풀어볼 문제입니다.</p>
+    </div>
+    <div class="koan alt" data-focus>
+      <span class="num">II.</span>
+      <p data-decode>만드는 건 AI와 함께,<br><em>무엇을 만들지는</em> 제가 정합니다.</p>
+    </div>
+    <div class="koan" data-focus>
+      <span class="num">III.</span>
+      <p data-decode>좋은 결과는<br><em>편하게 말할 수 있는 팀</em>에서 나옵니다.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= 기록 ======================= -->
+<section class="chapter" id="awards" aria-labelledby="awards-h">
+  <div class="wrap ch-grid">
+    <aside class="ch-meta"><p class="sec">§ 02 <b>/</b> 기록</p><p>AWARDS</p><p>03 ENTRIES</p></aside>
+    <div>
+      <h2 class="ch-title" id="awards-h" data-decode>수상 · 대회</h2>
+      <ol class="logs">
+        <li class="log first rv"><span class="id">AWD.01</span><span class="nm">전국 단위 AI 활용 우수사례 공모전</span><span class="lead"></span><span class="rs">1위, 서울시장상</span></li>
+        <li class="log rv" style="--d:.1s"><span class="id">AWD.02</span><span class="nm">하나 ‘원픽’컵 AI 게임창작대회</span><span class="lead"></span><span class="rs">본선 진출 (개발 중)</span></li>
+        <li class="log rv" style="--d:.2s"><span class="id">AWD.03</span><span class="nm">교내 해커톤(1·2학년), 창의 아이디어 경진대회 등</span><span class="lead"></span><span class="rs">참가</span></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= 작업 ======================= -->
+<section class="chapter" id="projects" aria-labelledby="projects-h">
+  <div class="wrap ch-grid">
+    <aside class="ch-meta"><p class="sec">§ 03 <b>/</b> 작업</p><p>PROJECTS</p><p>AI 바이브 코딩 · 혼자 제작</p><p>역할 — 아이디어 기획,<br>수정점 찾기, 피드백</p></aside>
+    <div>
+      <h2 class="ch-title" id="projects-h" data-decode>프로젝트</h2>
+      <div class="works">
+
+        <article class="work rv">
+          <figure class="frame" data-depth="-0.05">
+            <span class="fname">phone_mouse</span><span class="c3">+</span><span class="c4">+</span>
+<pre class="art" data-glitch aria-hidden="true"> .--------.
+ | .----. |            |\
+ | |    | |            | \
+ | |  : | |   .  .  .  |  \
+ | |    | |            |   \
+ | '----' |            | |\_\
+ |   ()   |            |/
+ '--------'</pre>
+            <figcaption class="shot">스크린샷 · 추가 예정</figcaption>
+          </figure>
+          <div class="w-body">
+            <p class="w-num">FILE 01 / 03</p>
+            <h3>핸드폰 마우스 앱</h3>
+            <dl>
+              <div><dt>계기</dt><dd>맥북에서 USB 동글을 계속 꼈다 빼는 불편함 때문에 제작</dd></div>
+              <div><dt>만든 것</dt><dd>핸드폰으로 마우스 조작</dd></div>
+            </dl>
+            <p class="tbd">링크 · 추가 예정</p>
+          </div>
+        </article>
+
+        <article class="work rv">
+          <figure class="frame" data-depth="-0.05">
+            <span class="fname">pixel_3d_game</span><span class="c3">+</span><span class="c4">+</span>
+<pre class="art" data-glitch aria-hidden="true">          ,%%%,
+         %%%%%%%
+          '%|%'
+            |
+     [#][#][#][#][#]
+  [#][#][#][#][#][#][#]
+~~~~[#][#][#][#][#]~~~~~
+ ~~~~~~~[#][#][#]~~~~~~~~
+    ~~~~~~~~~~~~~~~~~~</pre>
+            <figcaption class="shot">스크린샷 · 추가 예정</figcaption>
+          </figure>
+          <div class="w-body">
+            <p class="w-num">FILE 02 / 03</p>
+            <h3>픽셀 3D 게임 <span class="wip">[개발 중]</span></h3>
+            <dl>
+              <div><dt>계기</dt><dd>유튜브에서 본, 픽셀을 겹쳐 입체로 보이게 하는 방식에 흥미를 느껴 시작</dd></div>
+              <div><dt>만든 것</dt><dd>멀티플레이, 펫, 탈것, 몬스터 포획 기능 추가</dd></div>
+              <div><dt>고친 점</dt><dd>맵이 작고 재미가 부족했던 점을 보완</dd></div>
+            </dl>
+            <p class="tbd">링크 · 추가 예정</p>
+          </div>
+        </article>
+
+        <article class="work rv">
+          <figure class="frame" data-depth="-0.05">
+            <span class="fname">card_battle</span><span class="c3">+</span><span class="c4">+</span>
+<pre class="art" data-glitch aria-hidden="true">.-------.  .-------.  .-------.
+|#      |  |   .   |  |*      |
+|       |  |  / \  |  |       |
+|   #   |  | (   ) |  |   *   |
+|       |  |  '|'  |  |       |
+|      #|  |       |  |      *|
+'-------'  '-------'  '-------'</pre>
+            <figcaption class="shot">스크린샷 · 추가 예정</figcaption>
+          </figure>
+          <div class="w-body">
+            <p class="w-num">FILE 03 / 03</p>
+            <h3>수집형 카드 배틀 웹게임</h3>
+            <dl>
+              <div><dt>만든 것</dt><dd>카드 뽑기, 거래, 배틀</dd></div>
+            </dl>
+            <p class="tbd">링크 · 추가 예정</p>
+          </div>
+        </article>
+
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= 자격 ======================= -->
+<section class="chapter" id="certs" aria-labelledby="certs-h">
+  <div class="wrap ch-grid">
+    <aside class="ch-meta"><p class="sec">§ 04 <b>/</b> 자격</p><p>CERTIFICATIONS</p></aside>
+    <div>
+      <h2 class="ch-title" id="certs-h" data-decode>자격증</h2>
+      <ul class="checks">
+        <li class="rv"><span class="bx">[x]</span><span class="t">ITQ<span class="s">취득 (1학년)</span></span></li>
+        <li class="rv" style="--d:.1s"><span class="bx">[x]</span><span class="t">프로그래밍기능사 필기<span class="s">합격</span></span></li>
+        <li class="goal rv" style="--d:.2s"><span class="bx">[<i>_</i>]</span><span class="t">프로그래밍기능사 실기<span class="s">3학년 올라가는 겨울방학 취득 목표</span></span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= 앞으로 ======================= -->
+<section class="chapter" id="future" aria-labelledby="future-h">
+  <div class="wrap ch-grid">
+    <aside class="ch-meta"><p class="sec">§ 05 <b>/</b> 앞으로</p><p>FUTURE</p></aside>
+    <div>
+      <h2 class="sr-only" id="future-h" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">앞으로</h2>
+      <p class="future-line" data-decode><em>프론트엔드</em>와 <em>백엔드</em>를 아우르는<br>풀스택 개발자가 되고 싶습니다.</p>
+      <div class="path rv" aria-hidden="true">
+        <span>FRONTEND</span><span class="rail"><i id="rail"></i></span><span class="node">[ FULL-STACK ]</span><span class="rail"><i id="rail2"></i></span><span>BACKEND</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= 나 ======================= -->
+<section class="chapter" id="about" aria-labelledby="about-h">
+  <div class="wrap ch-grid">
+    <aside class="ch-meta"><p class="sec">§ 06 <b>/</b> 나</p><p>ABOUT ME</p></aside>
+    <div>
+      <h2 class="ch-title" id="about-h" data-decode>좋아하는 것</h2>
+      <ul class="likes">
+        <li class="like rv"><pre class="art" aria-hidden="true"> .-.
+(-|-)
+ '-'</pre><p>농구</p></li>
+        <li class="like rv" style="--d:.08s"><pre class="art" aria-hidden="true">   ~
+d(-_-)b</pre><p>혼자 누워 노래 듣기</p></li>
+        <li class="like rv" style="--d:.16s"><pre class="art" aria-hidden="true"> _____
+| + o |
+'-----'</pre><p>친구들과 디스코드 게임</p></li>
+        <li class="like rv" style="--d:.24s"><pre class="art" aria-hidden="true"> .-----.
+( ...   )
+ '-.---'</pre><p>수다</p></li>
+        <li class="like rv" style="--d:.32s"><pre class="art" aria-hidden="true"> \o/
+  |
+ / \</pre><p>몸 움직이는 활동</p></li>
+      </ul>
+    </div>
+  </div>
+</section>
+</main>
+
+<!-- ======================= 끝 ======================= -->
+<footer class="epilogue" id="contact" aria-labelledby="contact-h">
+  <div class="wrap">
+    <p class="koans-head">§ 07 <b>—</b> 끝</p>
+<pre class="figlet art" aria-label="JJH" style="margin-top:36px">     ██╗     ██╗██╗  ██╗
+     ██║     ██║██║  ██║
+     ██║     ██║███████║
+██   ██║██   ██║██╔══██║
+╚█████╔╝╚█████╔╝██║  ██║
+ ╚════╝  ╚════╝ ╚═╝  ╚═╝</pre>
+    <p class="epi-line" id="contact-h" data-decode>그리고, 더 나은 것을 만들기 위해.</p>
+
+    <nav class="contacts rv" aria-label="연락처">
+      <a href="https://www.instagram.com/jjh_391/" target="_blank" rel="noopener noreferrer" data-cursor="열기"><span class="k">INSTAGRAM</span><span class="v">@jjh_391</span><span class="go">↗</span></a>
+      <a href="https://github.com/JJH391" target="_blank" rel="noopener noreferrer" data-cursor="열기"><span class="k">GITHUB</span><span class="v">JJH391</span><span class="go">↗</span></a>
+      <a href="mailto:jihoon091006.jeong@gmail.com" data-cursor="메일"><span class="k">EMAIL</span><span class="v">jihoon091006.jeong@gmail.com</span><span class="go">↗</span></a>
+    </nav>
+
+    <div class="eof">
+      <span>EOF — JJH / ASCII</span>
+      <a href="index.html" data-cursor="이동">→ 픽셀 버전 (JJH.EXE)</a>
+      <a href="#top" data-cursor="위로">↑ 수면으로</a>
+    </div>
+  </div>
+</footer>
+
+<div class="cur" id="cur" aria-hidden="true"><span class="cl">[</span><span class="cm" id="curM">+</span><span class="cr">]</span></div>
+<div class="cur-xy" id="curXY" aria-hidden="true"></div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const mqReduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const mqFine = matchMedia('(hover: hover) and (pointer: fine)');
+  const REDUCE = mqReduce.matches;
+
+  function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+  const hash = (a, b, c = 0) => { const x = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return x - Math.floor(x); };
+
+  /* =========================================================
+     A. SMOOTH SCROLL + ANCHORS
+     ========================================================= */
+  const lenis = (window.Lenis && !REDUCE) ? new Lenis({ lerp: 0.08, smoothWheel: true }) : null;
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a[href^="#"]');
+    if (!a) return;
+    const t = $(a.getAttribute('href').slice(1));
+    if (!t) return;
+    e.preventDefault();
+    closeMenu();
+    const off = t.id === 'top' ? 0 : -$('bar').offsetHeight + 1;
+    if (lenis) lenis.scrollTo(t, { offset: off, duration: 1.8 });
+    else scrollTo({ top: t.getBoundingClientRect().top + scrollY + off, behavior: REDUCE ? 'auto' : 'smooth' });
+  });
+
+  /* =========================================================
+     B. ASCII FIELD — 밤의 옥상에서 깊은 곳으로 내려가는 장면
+     ========================================================= */
+  const RAMP = ' .,:;-~=+*#%@';
+  const GLITCH = '01#%&/\\<>*+=';
+  const COLORS = ['#34322d', '#5a564e', '#9b968a', '#e8e3d5'];
+  const SPRITE_HERO = [
+    '.......kkkkkk.......', '.....kkppppppkk.....', '....kPhhhhhhhhPk....', '...kPhhHHhhhhhhPk...',
+    '..kPhhHhhhhhhhhhPk..', '.kppkhhhhhhhhhhkppk.', '.kPpkhhhhhhhhhhkpPk.', '.kPpkhhhhhhhhhhkpPk.',
+    '.kppkhhhhhhhhhhkppk.', '..kkkhhhhhhhhhhkkk..', '....khhhhhhhhhhk....', '.....kSssssssSk.....',
+    '...kkJJJJJJJJJJkk...', '..kjjJjjjjjjjjJjjk..', '.kjjjjjJjjjjJjjjjjk.', 'kjjjjjjjjjjjjjjjjjjk',
+    'kjjljjjjjjjjjjjjljjk', 'kjjljjjjjjjjjjjjljjk', 'kjjjjjjjjjjjjjjjjjjk', 'kjjjjJJJJJJJJJJjjjjk',
+    'kssjjjjjjjjjjjjjjssk', 'kkkkkkkkkkkkkkkkkkkk'
+  ];
+  const SPRITE_CAT = ['k......k...', 'kk....kk...', 'kCkkkkCk...', 'kcccccck...', 'kcCccccck..', '.kcccck....',
+    'kccccccck..', 'kcCcccccck.', 'kcccccccck.', 'kcccccccck.k', 'kcccccccckk', 'kkkkkkkkkk.'];
+
+  const cvs = $('field'), ctx = cvs.getContext('2d');
+  let W, H, dpr, fontPx, cw, chH, cols, rows, mobile;
+  let vals, accents;              // 셀 밝기, 포인트 색 셀
+  let ovrStamp, ovrChar, frameId = 1; // 레이어가 직접 지정한 글자 (윤곽선 등)
+  const setChar = (i, ch, val) => { ovrStamp[i] = frameId; ovrChar[i] = ch; return val; };
+  let farTop, nearTop, nearId, nearX0; // 열마다 빌딩 정보
+  let particles = [];
+  const S = { y: 0, vy: 0, lastY: 0, t: 0, docH: 1 };
+  const M = { x: -9999, y: -9999, on: false };
+  const ripples = [];
+
+  // value noise
+  function vnoise(x, y) {
+    const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+    const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  }
+
+  function genCity(seed, minW, maxW, minH, maxH) {
+    const r = rng(seed), list = [];
+    let x = -30, id = 0;
+    while (x < W + 30) {
+      const w = minW + r() * (maxW - minW);
+      list.push({ x0: x, x1: x + w, h: minH + r() * (maxH - minH), id: id++ });
+      x += w + (r() < 0.3 ? cw * 1.5 : 0);
+    }
+    return list;
+  }
+
+  function resize() {
+    W = innerWidth; H = innerHeight; mobile = W < 760;
+    dpr = Math.min(2, devicePixelRatio || 1);
+    cvs.width = Math.round(W * dpr); cvs.height = Math.round(H * dpr);
+    cvs.style.width = W + 'px'; cvs.style.height = H + 'px';
+    fontPx = mobile ? 11 : 13;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.font = `${fontPx}px "JetBrains Mono", ui-monospace, monospace`;
+    ctx.textBaseline = 'top';
+    cw = ctx.measureText('M').width;
+    chH = Math.round(fontPx * 1.3);
+    cols = Math.ceil(W / cw) + 1; rows = Math.ceil(H / chH) + 1;
+    vals = new Float32Array(cols * rows);
+    ovrStamp = new Int32Array(cols * rows); ovrChar = new Array(cols * rows);
+    accents = [];
+    const far = genCity(9, 40, 110, H * 0.16, H * (mobile ? 0.3 : 0.4));
+    const near = genCity(21, 70, 150, H * 0.06, H * (mobile ? 0.15 : 0.2));
+    farTop = new Float32Array(cols); nearTop = new Float32Array(cols); nearId = new Int16Array(cols); nearX0 = new Float32Array(cols);
+    for (let c = 0; c < cols; c++) {
+      const px = c * cw;
+      const f = far.find(b => px >= b.x0 && px < b.x1); farTop[c] = f ? f.h : 0;
+      const n = near.find(b => px >= b.x0 && px < b.x1); nearTop[c] = n ? n.h : 0; nearId[c] = n ? n.id : -1; nearX0[c] = n ? n.x0 : 0;
+    }
+    const r = rng(5);
+    particles = Array.from({ length: mobile ? 50 : 110 }, () => ({ x: r() * W, y: r() * H, sp: 6 + r() * 18, k: r() }));
+    S.docH = Math.max(1, document.documentElement.scrollHeight - H);
+  }
+
+  // 장면 레이아웃 (픽셀 좌표)
+  function layout() {
+    return mobile
+      ? { mx: W * 0.66, my: H * 0.7, mr: W * 0.24, ledgeY: H * 0.9, ledgeX: W * 0.22, charX: W * 0.5, s: Math.max(4, Math.round(chH * 0.42)) }
+      : { mx: W * 0.7, my: H * 0.56, mr: Math.min(W, H) * 0.27, ledgeY: H * 0.86, ledgeX: W * 0.44, charX: W * 0.62, s: Math.round(chH * 0.62) };
+  }
+
+  function spriteAt(rows_, px, py, x0, yBottom, s) {
+    const h = rows_.length;
+    const sx = Math.floor((px - x0) / s), sy = Math.floor((py - (yBottom - h * s)) / s);
+    if (sy < 0 || sy >= h || sx < 0) return null;
+    const ch = rows_[sy][sx];
+    return ch && ch !== '.' ? ch : null;
+  }
+
+  function compute(dt) {
+    const y = S.y, t = S.t, L = layout();
+    const depth = clamp(y / S.docH);
+    const sa = clamp(1 - y / (H * 1.25));          // 장면 가시도
+    const fogA = (0.36 - depth * 0.2) * (mobile ? 0.7 : 1); // 깊어질수록 안개 옅어짐
+    const off = y / chH;
+    accents.length = 0;
+    frameId++;
+
+    // 각 레이어 스크롤 속도 (화면 대비)
+    const moonY = L.my - y * 0.3, farOff = y * 0.5, nearOff = y * 0.7, ledgeY = L.ledgeY - y * 0.9;
+    const charBottom = ledgeY + 2, catX = L.charX - L.s * 12;
+    const lensR = mobile ? 0 : 120;
+
+    for (let r = 0; r < rows; r++) {
+      const py = r * chH + chH / 2;
+      for (let c = 0; c < cols; c++) {
+        const px = c * cw + cw / 2;
+        const i = r * cols + c;
+        // 1) 흐르는 안개
+        let n = vnoise(c * 0.06 + t * 0.03, (r + off * 0.25) * 0.11 - t * 0.012) * 0.7
+              + vnoise(c * 0.15 - t * 0.05, (r + off * 0.4) * 0.27) * 0.3;
+        let v = Math.max(0, n - 0.38) * fogA * 2.6;
+        if (sa > 0) v *= 1 - sa * 0.55 * clamp(1 - (px / W - 0.15) / 0.4);   // 글자 쪽 안개 줄이기
+
+        if (sa > 0.01) {
+          // 2) 달
+          const d = Math.hypot(px - L.mx, py - moonY);
+          if (d < L.mr) {
+            const shade = Math.hypot(px - (L.mx - L.mr * 0.35), py - (moonY - L.mr * 0.4)) / (L.mr * 1.5);
+            const crater = vnoise(px * 0.035, py * 0.035) > 0.68 ? 0.18 : 0;
+            v = Math.max(v, (0.82 - shade * 0.36 - crater) * sa);
+          } else {
+            v = Math.max(v, Math.exp(-(d - L.mr) / (L.mr * 0.45)) * 0.32 * sa + v * 0.5);
+          }
+          // 3) 먼 빌딩 (윤곽 + 성긴 점)
+          const fTop = H - farTop[c] + farOff;
+          if (farTop[c] && py > fTop) {
+            v = ((c + r) % 3 === 0 ? 0.12 : 0) * sa;
+            if (py - fTop < chH) v = setChar(i, '-', 0.3 * sa);
+            else if (hash(c, r, 3) < 0.02) v = setChar(i, '.', 0.42 * sa);
+          }
+          // 4) 가까운 빌딩 (어두운 실루엣 + 윤곽 + 창문)
+          const nTop = H - nearTop[c] + nearOff;
+          if (nearTop[c] && py > nTop) {
+            v = 0; ovrStamp[i] = 0;
+            const cr = Math.floor((py - nTop) / chH), cc = Math.floor((px - nearX0[c]) / cw);
+            if (cr === 0) v = setChar(i, '_', 0.5 * sa);
+            else if (c > 0 && nearId[c - 1] !== nearId[c]) v = setChar(i, '|', 0.36 * sa);
+            else if (c < cols - 1 && nearId[c + 1] !== nearId[c]) v = setChar(i, '|', 0.36 * sa);
+            else if (cc % 3 === 1 && cr % 2 === 0 && hash(nearId[c], cc, cr) < 0.2) {
+              v = setChar(i, hash(cc, cr, 9) < 0.5 ? '▪' : ':', 0.55 * sa);
+              if (hash(cc, cr, nearId[c]) < 0.035) accents.push(i, '#e8c46a');
+            }
+          }
+          // 5) 옥상 난간 (윗단 + 벽돌)
+          if (px > L.ledgeX && py >= ledgeY) {
+            const lr = Math.floor((py - ledgeY) / chH);
+            if (lr === 0) v = setChar(i, '=', 0.62 * sa);
+            else if ((c + (lr % 2) * 3) % 6 === 0) v = setChar(i, '|', 0.16 * sa);
+            else if (lr % 2 === 0) v = setChar(i, '_', 0.12 * sa);
+            else { v = 0; ovrStamp[i] = 0; }
+          }
+          // 6) 캐릭터 · 고양이 실루엣 (속은 비우고 테두리만 밝게)
+          const nearChar = Math.abs(px - (L.charX + L.s * 10)) < L.s * 14 && py > charBottom - L.s * 26 && py < charBottom + chH;
+          if (nearChar) {
+            const hc = spriteAt(SPRITE_HERO, px, py, L.charX, charBottom, L.s);
+            const ct = spriteAt(SPRITE_CAT, px, py, catX, charBottom, L.s);
+            if (hc || ct) {
+              v = 0; ovrStamp[i] = 0;
+              if (hc === 'p' || hc === 'P') v = setChar(i, '#', 0.5 * sa);
+              if (hc === 'l') { v = setChar(i, '=', 0.7 * sa); accents.push(i, '#c6f432'); }
+            } else {
+              const o = cw * 0.9, oy = chH * 0.8;
+              const edge = [[o, 0], [-o, 0], [0, oy], [0, -oy]].some(([dx, dy]) =>
+                spriteAt(SPRITE_HERO, px + dx, py + dy, L.charX, charBottom, L.s) || spriteAt(SPRITE_CAT, px + dx, py + dy, catX, charBottom, L.s));
+              if (edge) v = setChar(i, '·', Math.max(v, 0.4 * sa));
+            }
+          }
+        }
+
+        // 7) 커서 렌즈 (빛)
+        if (lensR && M.on) {
+          const dl = Math.hypot(px - M.x, py - M.y);
+          if (dl < lensR) { const f = 1 - dl / lensR; v += f * f * 0.55; }
+        }
+        // 8) 클릭 파동
+        for (let k = 0; k < ripples.length; k++) {
+          const R = ripples[k], age = (t - R.t0);
+          const dist = Math.abs(Math.hypot(px - R.x, py - R.y) - age * 520);
+          if (dist < 26) v += (1 - dist / 26) * 0.6 * (1 - age / 1.1);
+        }
+        vals[i] = v;
+      }
+    }
+
+    // 9) 깊은 곳의 부유물 (위로 떠오름)
+    const pv = clamp((y - H * 0.5) / H);
+    if (pv > 0) {
+      particles.forEach(p => {
+        if (!REDUCE) { p.y -= p.sp * dt + S.vy * 0.25 * (0.4 + p.k); }
+        if (p.y < -20) { p.y = H + 10; p.x = Math.random() * W; }
+        if (p.y > H + 20) { p.y = -10; p.x = Math.random() * W; }
+        const c = Math.floor(p.x / cw), r = Math.floor(p.y / chH);
+        if (c >= 0 && c < cols && r >= 0 && r < rows) {
+          const i = r * cols + c;
+          vals[i] = Math.max(vals[i], (0.25 + p.k * 0.5) * pv);
+        }
+      });
+    }
+    // 오래된 파동 제거
+    for (let k = ripples.length - 1; k >= 0; k--) if (t - ripples[k].t0 > 1.1) ripples.splice(k, 1);
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    const lens = !mobile && M.on && !REDUCE;
+    const len = RAMP.length;
+    for (let lv = 0; lv < 4; lv++) {
+      ctx.fillStyle = COLORS[lv];
+      const lo = [0.03, 0.18, 0.36, 0.62][lv], hi = [0.18, 0.36, 0.62, 99][lv];
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const v = vals[r * cols + c];
+          if (v < lo || v >= hi) continue;
+          const ii = r * cols + c;
+          let ch = ovrStamp[ii] === frameId ? ovrChar[ii] : RAMP[Math.min(len - 1, Math.max(1, Math.floor(v * len)))];
+          if (lens && Math.random() < 0.05) {
+            const px = c * cw, py = r * chH;
+            if (Math.hypot(px - M.x, py - M.y) < 70) ch = GLITCH[Math.floor(Math.random() * GLITCH.length)];
+          }
+          ctx.fillText(ch, c * cw, r * chH);
+        }
+      }
+    }
+    for (let k = 0; k < accents.length; k += 2) {
+      const i = accents[k], c = i % cols, r = (i / cols) | 0;
+      ctx.fillStyle = accents[k + 1];
+      ctx.fillText(ovrStamp[i] === frameId ? ovrChar[i] : '=', c * cw, r * chH);
+    }
+  }
+
+  /* =========================================================
+     C. DOM SCROLL EFFECTS
+     ========================================================= */
+  const koans = [...document.querySelectorAll('[data-focus]')];
+  const depthEls = [...document.querySelectorAll('[data-depth]')].map(el => ({ el, d: +el.dataset.depth }));
+  const spinner = '|/-\\';
+
+  function domUpdate() {
+    const y = S.y, vh = H;
+    const p = clamp(y / S.docH);
+    const filled = Math.round(p * 20);
+    $('pbar').innerHTML = '[<i>' + '█'.repeat(filled) + '</i>' + '░'.repeat(20 - filled) + ']';
+    $('depth').textContent = '-' + String(Math.round(p * 1000)).padStart(4, '0');
+    $('spin').textContent = spinner[Math.floor(y / 30) % 4];
+    if (!REDUCE) {
+      // 믿음: 화면 중앙에 가까울수록 선명
+      koans.forEach(k => {
+        const r = k.getBoundingClientRect();
+        const d = (r.top + r.height / 2 - vh / 2) / vh;
+        k.style.opacity = clamp(1 - Math.abs(d) * 1.5, 0.06, 1).toFixed(3);
+        k.style.transform = `translate3d(0, ${(d * -40).toFixed(1)}px, 0)`;
+      });
+      depthEls.forEach(o => {
+        const r = o.el.parentElement.getBoundingClientRect();
+        const d = r.top + r.height / 2 - vh / 2;
+        if (Math.abs(d) < vh * 1.5) o.el.style.transform = `translate3d(0, ${(d * o.d).toFixed(1)}px, 0)`;
+      });
+    }
+    // 앞으로: 레일 채우기
+    const fr = $('future').getBoundingClientRect();
+    const fp = clamp((vh * 0.85 - fr.top) / (fr.height * 0.8));
+    $('rail').style.width = (clamp(fp * 2) * 100) + '%';
+    $('rail2').style.width = (clamp(fp * 2 - 1) * 100) + '%';
+  }
+
+  /* =========================================================
+     D. TEXT DECODE (한글은 임의의 한글로, 그 외는 기호로 뒤섞였다가 풀림)
+     ========================================================= */
+  function decode(el) {
+    el.classList.add('go');
+    if (REDUCE) return;
+    const nodes = [];
+    const walk = n => n.childNodes.forEach(c => { if (c.nodeType === 3) nodes.push({ n: c, o: c.textContent }); else if (c.nodeType === 1) walk(c); });
+    walk(el);
+    const total = nodes.reduce((s, x) => s + x.o.length, 0);
+    const dur = Math.min(1600, 500 + total * 28), t0 = performance.now();
+    const rand = ch => {
+      if (/\s/.test(ch)) return ch;
+      if (/[가-힣]/.test(ch)) return String.fromCharCode(0xAC00 + Math.floor(Math.random() * 11172));
+      return GLITCH[Math.floor(Math.random() * GLITCH.length)];
+    };
+    (function step(now) {
+      const p = clamp((now - t0) / dur);
+      let idx = 0;
+      const shown = Math.floor(p * total);
+      nodes.forEach(x => {
+        let out = '';
+        for (const ch of x.o) { out += idx < shown ? ch : rand(ch); idx++; }
+        x.n.textContent = out;
+      });
+      if (p < 1) requestAnimationFrame(step);
+      else nodes.forEach(x => (x.n.textContent = x.o));
+    })(t0);
+  }
+
+  // ASCII 아트 줄 단위로 감싸기 (스캔 등장용)
+  document.querySelectorAll('.art').forEach(pre => {
+    const lines = pre.textContent.split('\n');
+    pre.dataset.src = pre.textContent;
+    pre.innerHTML = lines.map((l, i) => `<span class="ln" style="--i:${i}">${l.replace(/&/g, '&amp;').replace(/</g, '&lt;') || ' '}</span>`).join('');
+  });
+  // 마우스 올리면 아트가 잠깐 깨졌다 복구
+  document.querySelectorAll('[data-glitch]').forEach(pre => {
+    const host = pre.closest('.work');
+    let busy = false;
+    host.addEventListener('mouseenter', () => {
+      if (busy || REDUCE) return;
+      busy = true;
+      const spans = [...pre.querySelectorAll('.ln')];
+      const orig = spans.map(s => s.textContent);
+      let n = 0;
+      const iv = setInterval(() => {
+        spans.forEach((s, i) => {
+          s.textContent = [...orig[i]].map(ch => (ch !== ' ' && Math.random() < 0.18 * (1 - n / 8)) ? GLITCH[Math.floor(Math.random() * GLITCH.length)] : ch).join('');
+        });
+        if (++n > 8) { clearInterval(iv); spans.forEach((s, i) => (s.textContent = orig[i])); busy = false; }
+      }, 45);
+    });
+  });
+
+  const io = new IntersectionObserver(ents => {
+    ents.forEach(en => {
+      if (!en.isIntersecting) return;
+      if (en.target.hasAttribute('data-decode')) decode(en.target);
+      else en.target.classList.add('in');
+      io.unobserve(en.target);
+    });
+  }, { rootMargin: '0px 0px -12% 0px', threshold: 0.15 });
+  document.querySelectorAll('.rv, [data-decode], .figlet, .like').forEach(el => io.observe(el));
+
+  /* =========================================================
+     E. NAV
+     ========================================================= */
+  const links = [...document.querySelectorAll('[data-nav]')];
+  const navIO = new IntersectionObserver(ents => ents.forEach(en => {
+    if (en.isIntersecting) links.forEach(a => a.classList.toggle('active', a.dataset.nav === en.target.id));
+  }), { rootMargin: '-45% 0px -50% 0px' });
+  links.forEach(a => navIO.observe($(a.dataset.nav)));
+  const menu = $('menu'), btn = $('menuBtn');
+  function closeMenu() { if (!menu.classList.contains('open')) return; menu.classList.remove('open'); btn.setAttribute('aria-expanded', 'false'); btn.textContent = '[ 메뉴 ]'; if (lenis) lenis.start(); }
+  btn.addEventListener('click', () => {
+    if (menu.classList.contains('open')) return closeMenu();
+    menu.classList.add('open'); btn.setAttribute('aria-expanded', 'true'); btn.textContent = '[ 닫기 ]'; if (lenis) lenis.stop();
+  });
+  addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
+
+  /* =========================================================
+     F. CURSOR — [ + ] 와 좌표, 필드에 빛 · 클릭 파동
+     ========================================================= */
+  const cur = $('cur'), curM = $('curM'), xy = $('curXY');
+  const CP = { x: -100, y: -100 };
+  const useCursor = mqFine.matches && !REDUCE;
+  if (useCursor) {
+    document.documentElement.classList.add('has-cur');
+    addEventListener('pointermove', e => {
+      if (e.pointerType !== 'mouse') return;
+      M.x = e.clientX; M.y = e.clientY; M.on = true;
+      cur.classList.add('on'); xy.classList.add('on');
+      const a = e.target.closest && e.target.closest('a, button');
+      cur.classList.toggle('link', !!a);
+      curM.textContent = a ? (a.dataset.cursor || '이동') : '+';
+      if (REDUCE) needDraw = true;
+    }, { passive: true });
+    document.documentElement.addEventListener('pointerleave', () => { M.on = false; cur.classList.remove('on'); xy.classList.remove('on'); });
+    addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') ripples.push({ x: e.clientX, y: e.clientY, t0: S.t }); });
+  }
+
+  /* =========================================================
+     G. LOOP (필드는 30fps, 나머지는 매 프레임)
+     ========================================================= */
+  let lastDraw = 0, lastT = performance.now(), needDraw = true;
+  function loop(now) {
+    if (lenis) lenis.raf(now);
+    const dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
+    S.y = scrollY;
+    S.vy = S.y - S.lastY; S.lastY = S.y;
+    if (S.vy !== 0) { domUpdate(); needDraw = true; }
+
+    if (useCursor) {
+      CP.x += (M.x - CP.x) * 0.25; CP.y += (M.y - CP.y) * 0.25;
+      cur.style.transform = `translate3d(${(CP.x - cur.offsetWidth / 2).toFixed(1)}px, ${(CP.y - 7).toFixed(1)}px, 0)`;
+      xy.style.transform = `translate3d(${(M.x + 18).toFixed(0)}px, ${(M.y + 16).toFixed(0)}px, 0)`;
+      xy.textContent = `x ${String(Math.round(M.x)).padStart(4, '0')} · y ${String(Math.round(M.y + S.y)).padStart(5, '0')}`;
+    }
+
+    if (!document.hidden && (now - lastDraw > 33) && (!REDUCE || needDraw)) {
+      if (!REDUCE) S.t += (now - lastDraw) / 1000 > 0.5 ? 0.033 : (now - lastDraw) / 1000;
+      compute(Math.min(0.1, (now - lastDraw) / 1000));
+      draw();
+      lastDraw = now; needDraw = false;
+    }
+    requestAnimationFrame(loop);
+  }
+
+  resize();
+  domUpdate();
+  addEventListener('resize', () => { resize(); domUpdate(); needDraw = true; });
+  addEventListener('load', () => { S.docH = Math.max(1, document.documentElement.scrollHeight - H); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { resize(); needDraw = true; });
+  requestAnimationFrame(loop);
+});
+</script>
+</body>
+</html>
